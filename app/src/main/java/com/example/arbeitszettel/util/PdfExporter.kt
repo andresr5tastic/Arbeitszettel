@@ -73,7 +73,7 @@ object PdfExporter {
         // Columns: Tag (45), Kind 1 (55), Kind 2 (55), Verf 1 (55), Verf 2 (55), Eltern (50), Gesamt (32), Bemerkung (200) = 547
         val colWidths = floatArrayOf(45f, 55f, 55f, 55f, 55f, 50f, 32f, 200f)
         val colTitles = arrayOf(
-            arrayOf("Datum"),
+            arrayOf(" "),
             arrayOf("Arbeit am", "Kind"),
             arrayOf("Arbeit am", "Kind"),
             arrayOf("Verfügungs", "zeit"),
@@ -93,7 +93,7 @@ object PdfExporter {
             paint.textSize = 8.5f
             paint.isFakeBoldText = true
             paint.color = Color.rgb(31, 41, 55)
-            canvas.drawText("${TimeUtils.formatDate(weekStartDate)} ", marginX + 4f, y + 10f, paint)
+            canvas.drawText("Datum: ${TimeUtils.formatDate(weekStartDate)} - ${TimeUtils.formatDate(weekStartDate)}", marginX + 4f, y + 10f, paint)
 
             y += 13f
 
