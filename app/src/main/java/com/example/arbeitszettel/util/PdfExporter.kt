@@ -73,7 +73,7 @@ object PdfExporter {
 
         // Columns: Tag (55), Kind 1 (72), Kind 2 (72), Verf 1 (72), Verf 2 (72), Eltern (62), Gesamt (35), Bemerkung (55) = 547 (Printable = 595 - 48 = 547)
         val colWidths = floatArrayOf(55f, 72f, 72f, 72f, 72f, 62f, 35f, 55f)
-        val colTitles = arrayOf("Tag / Datum", "Arbeit Kind 1", "Arbeit Kind 2", "Verfüg. 1", "Verfüg. 2", "Eltern", "Ges.", "Bemerkung")
+        val colTitles = arrayOf("Tag / Datum", "Arbeit am Kind", "Arbeit am Kind", "Verfügunsgzeit", "Verfügunsgzeit", "Elternarbeit", "Gesamt", "Bemerkung/Tätigkeit")
 
         for (w in 0 until 4) {
             val weekData = state.weeks.getOrElse(w) { WeekData() }
