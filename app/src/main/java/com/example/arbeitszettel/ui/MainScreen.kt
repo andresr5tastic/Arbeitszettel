@@ -152,6 +152,10 @@ fun MainScreen(
                     val startDate = TimeUtils.parseDate(state.startDateStr) ?: LocalDate.now()
                     val fileName = TimeUtils.generateExportFileName(state.name, startDate, "pdf")
                     pdfLauncher.launch(fileName)
+                },
+                onClearTimes = {
+                    viewModel.clearTimesForNewPeriod()
+                    Toast.makeText(context, "Zeiten für neue Periode zurückgesetzt!", Toast.LENGTH_SHORT).show()
                 }
             )
 

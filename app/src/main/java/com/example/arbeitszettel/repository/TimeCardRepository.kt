@@ -34,61 +34,44 @@ class TimeCardRepository(private val context: Context) {
             val percent = json.optDouble("percent", 60.0)
             val baseHours = json.optDouble("base_hours", 39.0)
             val exportDir = json.optString("export_dir", "")
+            val startDateSaved = json.optString("start_date", "")
+            val initialCarrySaved = json.optString("initial_carry", "0,00")
 
             val remarksArray = json.optJSONArray("remarks") ?: JSONArray()
             val remarks = List(remarksArray.length()) { i -> remarksArray.getString(i) }
 
-            val last = json.optJSONObject("last")
-            if (last != null) {
-                val startIso = last.optString("start", "")
-                val startDate = if (startIso.isNotEmpty()) {
-                    LocalDate.parse(startIso).plusWeeks(4)
-                } else {
-                    TimeUtils.mondayOf(LocalDate.now())
-                }
-                val finalCarry = last.optDouble("final_carry", 0.0)
-
-                val weeksArray = last.optJSONArray("weeks")
-                val weeks = mutableListOf<WeekData>()
-                if (weeksArray != null) {
-                    for (w in 0 until minOf(4, weeksArray.length())) {
-                        val rowsArray = weeksArray.getJSONArray(w)
-                        val rows = mutableListOf<TimeRow>()
-                        for (r in 0 until minOf(12, rowsArray.length())) {
-                            val rowObj = rowsArray.getJSONObject(r)
-                            val tArray = rowObj.optJSONArray("t") ?: JSONArray()
-                            val tList = List(10) { idx -> if (idx < tArray.length()) tArray.getString(idx) else "" }
-                            val remark = rowObj.optString("r", "")
-                            rows.add(TimeRow(tList, remark))
-                        }
-                        while (rows.size < 12) rows.add(TimeRow())
-                        weeks.add(WeekData(rows))
+            val weeksArray = json.optJSONArray("weeks")
+            val weeks = mutableListOf<WeekData>()
+            if (weeksArray != null) {
+                for (w in 0 until minOf(4, weeksArray.length())) {
+                    val rowsArray = weeksArray.getJSONArray(w)
+                    val rows = mutableListOf<TimeRow>()
+                    for (r in 0 until minOf(12, rowsArray.length())) {
+                        val rowObj = rowsArray.getJSONObject(r)
+                        val tArray = rowObj.optJSONArray("t") ?: JSONArray()
+                        val tList = List(10) { idx -> if (idx < tArray.length()) tArray.getString(idx) else "" }
+                        val remark = rowObj.optString("r", "")
+                        rows.add(TimeRow(tList, remark))
                     }
+                    while (rows.size < 12) rows.add(TimeRow())
+                    weeks.add(WeekData(rows))
                 }
-                while (weeks.size < 4) weeks.add(WeekData())
-
-                TimeCardState(
-                    name = name,
-                    percentStr = percent.toString().replace(".0", ""),
-                    baseHoursStr = baseHours.toString().replace(".0", ""),
-                    startDateStr = TimeUtils.formatDate(startDate),
-                    initialCarryStr = TimeUtils.fmtHours(finalCarry),
-                    remarks = remarks,
-                    weeks = weeks,
-                    exportDir = exportDir,
-                    lastStartDate = startIso
-                )
-            } else {
-                val defaultStart = TimeUtils.mondayOf(LocalDate.now())
-                TimeCardState(
-                    name = name,
-                    percentStr = percent.toString().replace(".0", ""),
-                    baseHoursStr = baseHours.toString().replace(".0", ""),
-                    startDateStr = TimeUtils.formatDate(defaultStart),
-                    remarks = remarks,
-                    exportDir = exportDir
-                )
             }
+            while (weeks.size < 4) weeks.add(WeekData())
+
+            val defaultStart = TimeUtils.mondayOf(LocalDate.now())
+            val effectiveStart = if (startDateSaved.isNotEmpty()) startDateSaved else TimeUtils.formatDate(defaultStart)
+
+            TimeCardState(
+                name = name,
+                percentStr = percent.toString().replace(".0", ""),
+                baseHoursStr = baseHours.toString().replace(".0", ""),
+                startDateStr = effectiveStart,
+                initialCarryStr = initialCarrySaved,
+                remarks = remarks,
+                weeks = weeks,
+                exportDir = exportDir
+            )
         } catch (e: Exception) {
             e.printStackTrace()
             val defaultStart = TimeUtils.mondayOf(LocalDate.now())
@@ -104,34 +87,28 @@ class TimeCardRepository(private val context: Context) {
             json.put("name", state.name.trim())
             json.put("percent", TimeUtils.parseGermanFloat(state.percentStr))
             json.put("base_hours", TimeUtils.parseGermanFloat(state.baseHoursStr))
+            json.put("start_date", state.startDateStr.trim())
+            json.put("initial_carry", state.initialCarryStr.trim())
 
             val remarksArray = JSONArray()
             state.remarks.forEach { remarksArray.put(it) }
             json.put("remarks", remarksArray)
             json.put("export_dir", state.exportDir)
 
-            val startDate = TimeUtils.parseDate(state.startDateStr)
-            if (startDate != null) {
-                val lastObj = JSONObject()
-                lastObj.put("start", startDate.toString())
-                lastObj.put("final_carry", finalCarry)
-
-                val weeksArray = JSONArray()
-                state.weeks.forEach { week ->
-                    val rowsArray = JSONArray()
-                    week.rows.forEach { row ->
-                        val rowObj = JSONObject()
-                        val tArray = JSONArray()
-                        row.timeSlots.forEach { tArray.put(it) }
-                        rowObj.put("t", tArray)
-                        rowObj.put("r", row.remark)
-                        rowsArray.put(rowObj)
-                    }
-                    weeksArray.put(rowsArray)
+            val weeksArray = JSONArray()
+            state.weeks.forEach { week ->
+                val rowsArray = JSONArray()
+                week.rows.forEach { row ->
+                    val rowObj = JSONObject()
+                    val tArray = JSONArray()
+                    row.timeSlots.forEach { tArray.put(it) }
+                    rowObj.put("t", tArray)
+                    rowObj.put("r", row.remark)
+                    rowsArray.put(rowObj)
                 }
-                lastObj.put("weeks", weeksArray)
-                json.put("last", lastObj)
+                weeksArray.put(rowsArray)
             }
+            json.put("weeks", weeksArray)
 
             dataFile.writeText(json.toString(2), Charsets.UTF_8)
         } catch (e: Exception) {

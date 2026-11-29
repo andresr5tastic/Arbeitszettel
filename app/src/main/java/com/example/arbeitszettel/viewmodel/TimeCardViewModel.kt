@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.OutputStream
+import java.time.LocalDate
 
 data class WeekSummary(
     val workedHours: Double,
@@ -97,6 +98,24 @@ class TimeCardViewModel(application: Application) : AndroidViewModel(application
                 state
             }
         }
+    }
+
+    fun clearTimesForNewPeriod() {
+        val summary = calculateSummary(_uiState.value)
+        val finalCarry = summary.finalCarry
+        val startDate = TimeUtils.parseDate(_uiState.value.startDateStr)
+        val nextStartDate = if (startDate != null) startDate.plusWeeks(4) else TimeUtils.mondayOf(LocalDate.now())
+
+        _uiState.update { state ->
+            state.copy(
+                startDateStr = TimeUtils.formatDate(nextStartDate),
+                initialCarryStr = TimeUtils.fmtHours(finalCarry),
+                weeks = List(4) { WeekData() },
+                selectedWeekIndex = 0,
+                selectedDayIndex = 0
+            )
+        }
+        saveState()
     }
 
     fun addRemark(text: String) {
