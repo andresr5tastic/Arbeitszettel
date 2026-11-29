@@ -93,7 +93,7 @@ object PdfExporter {
             paint.textSize = 8.5f
             paint.isFakeBoldText = true
             paint.color = Color.rgb(31, 41, 55)
-            canvas.drawText("Datum: ${TimeUtils.formatDate(weekStartDate)} - ${TimeUtils.formatDate(weekStartDate)}", marginX + 4f, y + 10f, paint)
+            canvas.drawText("Datum: ${TimeUtils.formatDate(weekStartDate)} - ${TimeUtils.formatDate(weekStartDate.plusDays(6))}", marginX + 4f, y + 10f, paint)
 
             y += 13f
 
