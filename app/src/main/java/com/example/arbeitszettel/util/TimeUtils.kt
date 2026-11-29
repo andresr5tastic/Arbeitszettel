@@ -11,6 +11,8 @@ import java.util.Locale
 object TimeUtils {
     val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     val DATE_SHORT_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")
+    val ISO_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
     private val TIME_REGEX = Regex("""(\d{1,2})(?:[:.,h]?(\d{2}))?""")
 
     /**
@@ -99,5 +101,32 @@ object TimeUtils {
 
     fun formatDate(date: LocalDate): String {
         return date.format(DATE_FORMATTER)
+    }
+
+    fun formatIsoDate(date: LocalDate): String {
+        return date.format(ISO_DATE_FORMATTER)
+    }
+
+    fun toCamelCase(text: String): String {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return "Name"
+
+        val words = trimmed.split(Regex("""[\s_\-]+""")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return "Name"
+
+        return words.joinToString("") { word ->
+            word.lowercase(Locale.ROOT).replaceFirstChar {
+                if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
+            }
+        }
+    }
+
+    fun generateExportFileName(name: String, startDate: LocalDate, extension: String): String {
+        val camelName = toCamelCase(name)
+        val startIso = formatIsoDate(startDate)
+        val endDate = startDate.plusWeeks(4).minusDays(1)
+        val endIso = formatIsoDate(endDate)
+        val ext = extension.lowercase().removePrefix(".")
+        return "AZ_${camelName}_${startIso}_${endIso}.$ext"
     }
 }

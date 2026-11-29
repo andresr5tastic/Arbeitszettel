@@ -1,10 +1,8 @@
 package com.example.arbeitszettel.viewmodel
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import com.example.arbeitszettel.model.TimeCardState
-import com.example.arbeitszettel.model.TimeRow
 import com.example.arbeitszettel.model.WeekData
 import com.example.arbeitszettel.repository.TimeCardRepository
 import com.example.arbeitszettel.util.TimeUtils
@@ -13,7 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.OutputStream
-import java.time.LocalDate
 
 data class WeekSummary(
     val workedHours: Double,
@@ -68,6 +65,40 @@ class TimeCardViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setSelectedDay(index: Int) {
+        if (index in 0..6) {
+            _uiState.update { it.copy(selectedDayIndex = index) }
+        }
+    }
+
+    fun navigateNextDay() {
+        _uiState.update { state ->
+            val curDay = state.selectedDayIndex
+            val curWeek = state.selectedWeekIndex
+            if (curDay < 6) {
+                state.copy(selectedDayIndex = curDay + 1)
+            } else if (curWeek < 3) {
+                state.copy(selectedWeekIndex = curWeek + 1, selectedDayIndex = 0)
+            } else {
+                state
+            }
+        }
+    }
+
+    fun navigatePreviousDay() {
+        _uiState.update { state ->
+            val curDay = state.selectedDayIndex
+            val curWeek = state.selectedWeekIndex
+            if (curDay > 0) {
+                state.copy(selectedDayIndex = curDay - 1)
+            } else if (curWeek > 0) {
+                state.copy(selectedWeekIndex = curWeek - 1, selectedDayIndex = 6)
+            } else {
+                state
+            }
+        }
+    }
+
     fun addRemark(text: String) {
         val trimmed = text.trim()
         if (trimmed.isNotEmpty() && !_uiState.value.remarks.contains(trimmed)) {
@@ -76,6 +107,28 @@ class TimeCardViewModel(application: Application) : AndroidViewModel(application
             }
             saveState()
         }
+    }
+
+    fun addRemarkAndSelect(text: String, weekIdx: Int, rowIdx: Int) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        _uiState.update { state ->
+            val updatedRemarks = if (!state.remarks.contains(trimmed)) {
+                state.remarks + trimmed
+            } else {
+                state.remarks
+            }
+            val weeks = state.weeks.toMutableList()
+            if (weekIdx in weeks.indices) {
+                val rows = weeks[weekIdx].rows.toMutableList()
+                if (rowIdx in rows.indices) {
+                    rows[rowIdx] = rows[rowIdx].copy(remark = trimmed)
+                    weeks[weekIdx] = weeks[weekIdx].copy(rows = rows)
+                }
+            }
+            state.copy(remarks = updatedRemarks, weeks = weeks)
+        }
+        saveState()
     }
 
     fun deleteRemark(index: Int) {
@@ -205,6 +258,28 @@ class TimeCardViewModel(application: Application) : AndroidViewModel(application
                 percent = TimeUtils.parseGermanFloat(state.percentStr),
                 baseHours = TimeUtils.parseGermanFloat(state.baseHoursStr),
                 initialCarry = TimeUtils.parseGermanFloat(state.initialCarryStr),
+                outputStream = outputStream
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun exportToPdf(outputStream: OutputStream): Result<Unit> {
+        val state = _uiState.value
+        val summary = calculateSummary(state)
+        val startDate = TimeUtils.parseDate(state.startDateStr)
+
+        if (startDate == null || summary.hasErrors) {
+            return Result.failure(IllegalStateException("Startdatum ungültig oder unvollständige Zeiten (rot markiert)."))
+        }
+
+        return try {
+            repository.exportPdf(
+                state = state,
+                startDate = startDate,
+                summary = summary,
                 outputStream = outputStream
             )
             Result.success(Unit)

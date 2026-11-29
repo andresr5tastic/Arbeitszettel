@@ -4,7 +4,9 @@ import android.content.Context
 import com.example.arbeitszettel.model.TimeCardState
 import com.example.arbeitszettel.model.TimeRow
 import com.example.arbeitszettel.model.WeekData
+import com.example.arbeitszettel.util.PdfExporter
 import com.example.arbeitszettel.util.TimeUtils
+import com.example.arbeitszettel.viewmodel.CalculatedSummary
 import org.apache.poi.ss.usermodel.WorkbookFactory
 import org.json.JSONArray
 import org.json.JSONObject
@@ -212,5 +214,14 @@ class TimeCardRepository(private val context: Context) {
             workbook.write(outputStream)
             workbook.close()
         }
+    }
+
+    fun exportPdf(
+        state: TimeCardState,
+        startDate: LocalDate,
+        summary: CalculatedSummary,
+        outputStream: OutputStream
+    ) {
+        PdfExporter.export(state, startDate, summary, outputStream)
     }
 }

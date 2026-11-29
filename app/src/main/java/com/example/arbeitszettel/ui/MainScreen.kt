@@ -14,11 +14,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -30,8 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.arbeitszettel.model.WeekData
 import com.example.arbeitszettel.util.TimeUtils
 import com.example.arbeitszettel.viewmodel.TimeCardViewModel
+import com.example.arbeitszettel.viewmodel.WeekSummary
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -48,8 +48,8 @@ fun MainScreen(
     val state by viewModel.uiState.collectAsState()
     val summary = remember(state) { viewModel.calculateSummary(state) }
 
-    // Storage Access Framework Launcher for Excel export
-    val exportLauncher = rememberLauncherForActivityResult(
+    // Excel Export Launcher
+    val excelLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     ) { uri ->
         if (uri != null) {
@@ -60,13 +60,37 @@ fun MainScreen(
                         Toast.makeText(context, "Excel-Datei erfolgreich gespeichert!", Toast.LENGTH_LONG).show()
                     }.onFailure { err ->
                         scope.launch {
-                            snackbarHostState.showSnackbar("Export-Fehler: ${err.message}")
+                            snackbarHostState.showSnackbar("Excel Export-Fehler: ${err.message}")
                         }
                     }
                 }
             } catch (e: Exception) {
                 scope.launch {
-                    snackbarHostState.showSnackbar("Fehler beim Erstellen der Datei: ${e.message}")
+                    snackbarHostState.showSnackbar("Fehler beim Erstellen der Excel-Datei: ${e.message}")
+                }
+            }
+        }
+    }
+
+    // PDF Export Launcher
+    val pdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    val result = viewModel.exportToPdf(outputStream)
+                    result.onSuccess {
+                        Toast.makeText(context, "PDF-Datei erfolgreich gespeichert!", Toast.LENGTH_LONG).show()
+                    }.onFailure { err ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar("PDF Export-Fehler: ${err.message}")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Fehler beim Erstellen der PDF-Datei: ${e.message}")
                 }
             }
         }
@@ -120,53 +144,41 @@ fun MainScreen(
                     ).show()
                 },
                 onExportExcel = {
-                    val startDate = TimeUtils.parseDate(state.startDateStr)
-                    val defaultFileName = if (startDate != null) {
-                        "Neue AZ ${state.percentStr}_${startDate}.xlsx"
-                    } else {
-                        "Neue AZ.xlsx"
-                    }
-                    exportLauncher.launch(defaultFileName)
+                    val startDate = TimeUtils.parseDate(state.startDateStr) ?: LocalDate.now()
+                    val fileName = TimeUtils.generateExportFileName(state.name, startDate, "xlsx")
+                    excelLauncher.launch(fileName)
+                },
+                onExportPdf = {
+                    val startDate = TimeUtils.parseDate(state.startDateStr) ?: LocalDate.now()
+                    val fileName = TimeUtils.generateExportFileName(state.name, startDate, "pdf")
+                    pdfLauncher.launch(fileName)
                 }
             )
 
-            RemarksPanel(
-                remarks = state.remarks,
-                onAddRemark = { viewModel.addRemark(it) },
-                onDeleteRemark = { viewModel.deleteRemark(it) }
-            )
-
-            // Week Selection Tabs
-            PrimaryTabRow(
-                selectedTabIndex = state.selectedWeekIndex,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                for (w in 0 until 4) {
-                    Tab(
-                        selected = state.selectedWeekIndex == w,
-                        onClick = { viewModel.setSelectedWeek(w) },
-                        text = { Text("Woche ${w + 1}") }
-                    )
-                }
-            }
-
-            // Current Week Grid
-            val currentWeek = state.weeks.getOrElse(state.selectedWeekIndex) { com.example.arbeitszettel.model.WeekData() }
+            // Current Day Page View
+            val currentWeek = state.weeks.getOrElse(state.selectedWeekIndex) { WeekData() }
             val startDate = TimeUtils.parseDate(state.startDateStr)
 
-            WeekView(
-                weekIndex = state.selectedWeekIndex,
+            DayView(
+                selectedWeekIndex = state.selectedWeekIndex,
+                selectedDayIndex = state.selectedDayIndex,
                 rows = currentWeek.rows,
                 remarks = state.remarks,
                 startDate = startDate,
+                onSelectWeek = { viewModel.setSelectedWeek(it) },
+                onSelectDay = { viewModel.setSelectedDay(it) },
+                onPrevDay = { viewModel.navigatePreviousDay() },
+                onNextDay = { viewModel.navigateNextDay() },
                 onTimeChange = { rIdx, cIdx, valStr -> viewModel.updateCellTime(state.selectedWeekIndex, rIdx, cIdx, valStr) },
                 onTimeBlur = { rIdx, cIdx -> viewModel.normalizeCellTime(state.selectedWeekIndex, rIdx, cIdx) },
-                onRemarkChange = { rIdx, remark -> viewModel.updateCellRemark(state.selectedWeekIndex, rIdx, remark) }
+                onRemarkChange = { rIdx, remark -> viewModel.updateCellRemark(state.selectedWeekIndex, rIdx, remark) },
+                onAddRemarkAndSelect = { text, rIdx -> viewModel.addRemarkAndSelect(text, state.selectedWeekIndex, rIdx) },
+                onDeleteRemark = { viewModel.deleteRemark(it) }
             )
 
-            // Current Week Summary
+            // Current Week Summary Card
             val currentSummary = summary.weekSummaries.getOrElse(state.selectedWeekIndex) {
-                com.example.arbeitszettel.viewmodel.WeekSummary(0.0, 0.0, 0.0, 0.0, false)
+                WeekSummary(0.0, 0.0, 0.0, 0.0, false)
             }
 
             WeekSummaryCard(

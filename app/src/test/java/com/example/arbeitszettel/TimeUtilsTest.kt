@@ -75,4 +75,22 @@ class TimeUtilsTest {
         assertEquals("12,50", TimeUtils.fmtHours(12.5))
         assertEquals("0,00", TimeUtils.fmtHours(0.0))
     }
+
+    @Test
+    fun testToCamelCase() {
+        assertEquals("MaxMustermann", TimeUtils.toCamelCase("Max Mustermann"))
+        assertEquals("JohnDoe", TimeUtils.toCamelCase("john doe"))
+        assertEquals("MariaAnna", TimeUtils.toCamelCase("maria-anna"))
+        assertEquals("Name", TimeUtils.toCamelCase(""))
+    }
+
+    @Test
+    fun testGenerateExportFileName() {
+        val start = LocalDate.of(2025, 1, 6)
+        val xlsxName = TimeUtils.generateExportFileName("Max Mustermann", start, "xlsx")
+        assertEquals("AZ_MaxMustermann_2025-01-06_2025-02-02.xlsx", xlsxName)
+
+        val pdfName = TimeUtils.generateExportFileName("Max Mustermann", start, "pdf")
+        assertEquals("AZ_MaxMustermann_2025-01-06_2025-02-02.pdf", pdfName)
+    }
 }
