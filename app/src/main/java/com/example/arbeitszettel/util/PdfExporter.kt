@@ -60,13 +60,13 @@ object PdfExporter {
         var y = 20f
         val marginX = 24f
 
-        paint.textSize = 8f
-        paint.isFakeBoldText = false
-        paint.color = Color.rgb(75, 85, 99)
-        val metaStr = "Arbeitszeitkarte | Name: ${state.name.ifEmpty { "-" }}   |   Teilzeit: ${state.percentStr}%   |   Soll: ${state.baseHoursStr} h/W.   |   Zeitraum: ${TimeUtils.formatIsoDate(startDate)} bis ${TimeUtils.formatIsoDate(endDate)}"
+        paint.textSize = 12f
+        paint.isFakeBoldText = true
+        paint.color = Color.rgb(31, 41, 55)
+        val metaStr = "Arbeitszeitkarte   Name: ${state.name.ifEmpty { "-" }}"
         canvas.drawText(metaStr, marginX, y, paint)
 
-        y += 10f
+        y += 16f
         canvas.drawLine(marginX, y, pageWidth - marginX, y, linePaint)
         y += 8f
 
@@ -93,7 +93,7 @@ object PdfExporter {
             paint.textSize = 8.5f
             paint.isFakeBoldText = true
             paint.color = Color.rgb(31, 41, 55)
-            canvas.drawText("Woche ${w + 1} (${TimeUtils.formatDate(weekStartDate)} - ${TimeUtils.formatDate(weekStartDate.plusDays(6))})", marginX + 4f, y + 10f, paint)
+            canvas.drawText("${TimeUtils.formatDate(weekStartDate)} ", marginX + 4f, y + 10f, paint)
 
             y += 13f
 
@@ -147,7 +147,8 @@ object PdfExporter {
 
                 // Total hours
                 val totalStr = if (rowMinutes > 0) TimeUtils.fmtHours(rowMinutes / 60.0) else ""
-                canvas.drawText(totalStr, x + 2f, y + 7.5f, headerPaint)
+                val totalTextWidth = headerPaint.measureText(totalStr)
+                canvas.drawText(totalStr, x + colWidths[6] - totalTextWidth - 2f, y + 7.5f, headerPaint)
                 x += colWidths[6]
 
                 // Remark
@@ -178,7 +179,8 @@ object PdfExporter {
                     paint.color = Color.rgb(31, 41, 55)
 
                     canvas.drawText(label, labelX + 2f, y + 7.5f, paint)
-                    canvas.drawText(value, valueX + 2f, y + 7.5f, headerPaint)
+                    val valTextWidth = headerPaint.measureText(value)
+                    canvas.drawText(value, valueX + colWidths[6] - valTextWidth - 2f, y + 7.5f, headerPaint)
 
                     canvas.drawLine(marginX, y + summaryRowHeight, pageWidth - marginX, y + summaryRowHeight, linePaint)
                     y += summaryRowHeight
