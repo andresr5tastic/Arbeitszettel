@@ -47,6 +47,9 @@ object PdfExporter {
         val bgPaint = Paint().apply {
             color = Color.rgb(243, 244, 246)
         }
+        val weekendBgPaint = Paint().apply {
+            color = Color.rgb(229, 231, 235)
+        }
 
         val endDate = startDate.plusWeeks(4).minusDays(1)
 
@@ -57,23 +60,28 @@ object PdfExporter {
         var y = 20f
         val marginX = 24f
 
-        // Document Title & Metadata Header
-        canvas.drawText("Arbeitszeitkarte", marginX, y, titlePaint)
-        y += 12f
-
         paint.textSize = 8f
         paint.isFakeBoldText = false
         paint.color = Color.rgb(75, 85, 99)
-        val metaStr = "Name: ${state.name.ifEmpty { "-" }}   |   Teilzeit: ${state.percentStr}%   |   Soll: ${state.baseHoursStr} h/W.   |   Zeitraum: ${TimeUtils.formatIsoDate(startDate)} bis ${TimeUtils.formatIsoDate(endDate)}"
+        val metaStr = "Arbeitszeitkarte | Name: ${state.name.ifEmpty { "-" }}   |   Teilzeit: ${state.percentStr}%   |   Soll: ${state.baseHoursStr} h/W.   |   Zeitraum: ${TimeUtils.formatIsoDate(startDate)} bis ${TimeUtils.formatIsoDate(endDate)}"
         canvas.drawText(metaStr, marginX, y, paint)
 
         y += 10f
         canvas.drawLine(marginX, y, pageWidth - marginX, y, linePaint)
         y += 8f
 
-        // Columns: Tag (55), Kind 1 (72), Kind 2 (72), Verf 1 (72), Verf 2 (72), Eltern (62), Gesamt (35), Bemerkung (55) = 547 (Printable = 595 - 48 = 547)
-        val colWidths = floatArrayOf(55f, 72f, 72f, 72f, 72f, 62f, 35f, 55f)
-        val colTitles = arrayOf("Tag / Datum", "Arbeit am Kind", "Arbeit am Kind", "Verfügunsgzeit", "Verfügunsgzeit", "Elternarbeit", "Gesamt", "Bemerkung/Tätigkeit")
+        // Columns: Tag (45), Kind 1 (55), Kind 2 (55), Verf 1 (55), Verf 2 (55), Eltern (50), Gesamt (32), Bemerkung (200) = 547
+        val colWidths = floatArrayOf(45f, 55f, 55f, 55f, 55f, 50f, 32f, 200f)
+        val colTitles = arrayOf(
+            arrayOf("Datum"),
+            arrayOf("Arbeit am", "Kind"),
+            arrayOf("Arbeit am", "Kind"),
+            arrayOf("Verfügungs", "zeit"),
+            arrayOf("Verfügungs", "zeit"),
+            arrayOf("Eltern", "arbeit"),
+            arrayOf("Gesamt"),
+            arrayOf("Bemerkung/Tätigkeit")
+        )
 
         for (w in 0 until 4) {
             val weekData = state.weeks.getOrElse(w) { WeekData() }
@@ -90,31 +98,38 @@ object PdfExporter {
             y += 13f
 
             // Table Header Row
-            canvas.drawRect(marginX, y, pageWidth - marginX, y + 12f, bgPaint)
+            canvas.drawRect(marginX, y, pageWidth - marginX, y + 18f, bgPaint)
             var x = marginX
             for (c in colTitles.indices) {
-                canvas.drawText(colTitles[c], x + 2f, y + 9f, headerPaint)
+                val lines = colTitles[c]
+                var lineY = y + 7f
+                for (line in lines) {
+                    canvas.drawText(line, x + 2f, lineY, headerPaint)
+                    lineY += 7f
+                }
                 x += colWidths[c]
             }
-            y += 12f
+            y += 18f
 
             // 12 Rows
             for (i in 0 until 12) {
                 val isFirst = ROW_IS_FIRST_OF_DAY[i]
                 val dayIdx = ROW_DAY_INDICES[i]
                 val dayName = DAYS[dayIdx]
-                val dayDateStr = if (isFirst) {
-                    val date = weekStartDate.plusDays(dayIdx.toLong())
-                    "$dayName ${TimeUtils.DATE_SHORT_FORMATTER.format(date)}"
-                } else ""
+                val dayDateStr = if (isFirst) dayName else ""
 
                 val row = weekData.rows.getOrElse(i) { TimeRow() }
 
                 x = marginX
-                val rowHeight = 11f
+                val rowHeight = 10f
+
+                val isWeekend = (dayIdx == 5 || dayIdx == 6)
+                if (isWeekend) {
+                    canvas.drawRect(marginX, y, pageWidth - marginX, y + rowHeight, weekendBgPaint)
+                }
 
                 // Draw Day/Date
-                canvas.drawText(dayDateStr, x + 2f, y + 8f, cellPaint)
+                canvas.drawText(dayDateStr, x + 2f, y + 7.5f, cellPaint)
                 x += colWidths[0]
 
                 // 5 Pairs
@@ -126,51 +141,52 @@ object PdfExporter {
                     rowMinutes += mins
 
                     val slotText = if (s1.isNotBlank() || s2.isNotBlank()) "$s1-$s2" else ""
-                    canvas.drawText(slotText, x + 2f, y + 8f, cellPaint)
+                    canvas.drawText(slotText, x + 2f, y + 7.5f, cellPaint)
                     x += colWidths[p + 1]
                 }
 
                 // Total hours
                 val totalStr = if (rowMinutes > 0) TimeUtils.fmtHours(rowMinutes / 60.0) else ""
-                canvas.drawText(totalStr, x + 2f, y + 8f, headerPaint)
+                canvas.drawText(totalStr, x + 2f, y + 7.5f, headerPaint)
                 x += colWidths[6]
 
                 // Remark
-                canvas.drawText(row.remark, x + 2f, y + 8f, cellPaint)
+                canvas.drawText(row.remark, x + 2f, y + 7.5f, cellPaint)
 
                 // Line below row
                 canvas.drawLine(marginX, y + rowHeight, pageWidth - marginX, y + rowHeight, linePaint)
                 y += rowHeight
             }
 
-            // Week Summary Bar
+            // Week Summary Rows (matching Excel layout)
             if (weekSummary != null) {
-                canvas.drawRect(marginX, y, pageWidth - marginX, y + 12f, bgPaint)
-                paint.textSize = 7.5f
-                paint.isFakeBoldText = true
-                val sumStr = "Geleistet: ${TimeUtils.fmtHours(weekSummary.workedHours)} h  |  Soll: ${TimeUtils.fmtHours(weekSummary.sollHours)} h  |  Übertrag: ${TimeUtils.fmtHours(weekSummary.carryOut)} h"
-                canvas.drawText(sumStr, marginX + 4f, y + 9f, paint)
-                y += 12f
+                val summaryRows = listOf(
+                    Pair("Geleistete Wochen Arbeitszeit", TimeUtils.fmtHours(weekSummary.workedHours)),
+                    Pair("\"Soll\" Wochenarbeitszeit", TimeUtils.fmtHours(weekSummary.sollHours)),
+                    Pair("/+-Übertrag Vorwoche", TimeUtils.fmtHours(weekSummary.carryIn)),
+                    Pair("Neuer Übertrag", TimeUtils.fmtHours(weekSummary.carryOut))
+                )
+
+                val summaryRowHeight = 10f
+                val labelX = marginX + colWidths[0] + colWidths[1] + colWidths[2] // start of Verfügungszeit 1
+                val valueX = marginX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] + colWidths[4] + colWidths[5] // start of Gesamt column
+
+                for ((label, value) in summaryRows) {
+                    canvas.drawRect(labelX, y, pageWidth - marginX, y + summaryRowHeight, bgPaint)
+                    paint.textSize = 6.5f
+                    paint.isFakeBoldText = true
+                    paint.color = Color.rgb(31, 41, 55)
+
+                    canvas.drawText(label, labelX + 2f, y + 7.5f, paint)
+                    canvas.drawText(value, valueX + 2f, y + 7.5f, headerPaint)
+
+                    canvas.drawLine(marginX, y + summaryRowHeight, pageWidth - marginX, y + summaryRowHeight, linePaint)
+                    y += summaryRowHeight
+                }
             }
 
-            y += 4f
+            y += 3f
         }
-
-        // Final carry summary footer
-        y += 2f
-        canvas.drawRect(marginX, y, pageWidth - marginX, y + 18f, bgPaint)
-        paint.textSize = 8.5f
-        paint.isFakeBoldText = true
-        paint.color = Color.rgb(17, 24, 39)
-        canvas.drawText("Gesamtergebnis nach 4 Wochen (Neuer Übertrag): ${TimeUtils.fmtHours(summary.finalCarry)} h", marginX + 6f, y + 13f, paint)
-
-        y += 22f
-        paint.textSize = 8f
-        paint.isFakeBoldText = false
-        canvas.drawText("Datum: _______________", marginX, y, paint)
-        canvas.drawText("Unterschrift Mitarbeiter/in: ___________________", marginX + 160f, y, paint)
-        y += 14f
-        canvas.drawText("Unterschrift Leitung: ___________________", marginX, y, paint)
 
         pdfDocument.finishPage(page)
         pdfDocument.writeTo(outputStream)
