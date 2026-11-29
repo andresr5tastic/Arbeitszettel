@@ -205,7 +205,7 @@ fun HeaderCard(
                                 contentDescription = "Excel Export",
                                 modifier = Modifier.padding(end = 6.dp)
                             )
-                            Text("Excel Export")
+                            Text("Excel")
                         }
 
                         OutlinedButton(
@@ -216,7 +216,7 @@ fun HeaderCard(
                                 contentDescription = "PDF Export",
                                 modifier = Modifier.padding(end = 6.dp)
                             )
-                            Text("PDF Export")
+                            Text("PDF")
                         }
 
                         Spacer(modifier = Modifier.weight(1f))
